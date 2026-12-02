@@ -1,0 +1,36 @@
+name: Build macOS App
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Universal Binary (arm64 + x86_64)
+        env:
+          SIGN_IDENTITY: "-"
+        run: |
+          chmod +x build-mac.sh
+          ./build-mac.sh --universal
+          lipo -info build/VivoTWS.app/Contents/MacOS/VivoTWS
+          lipo -info build/VivoTWS.app/Contents/PlugIns/VivoTWSWidget.appex/Contents/MacOS/VivoTWSWidget
+
+      - name: Package Release Zip
+        run: |
+          cd build
+          ditto -c -k --sequesterRsrc --keepParent VivoTWS.app VivoTWS-macOS-universal.zip
+          shasum -a 256 VivoTWS-macOS-universal.zip
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VivoTWS-macOS-universal
+          path: build/VivoTWS-macOS-universal.zip

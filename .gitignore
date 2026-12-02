@@ -1,0 +1,9 @@
+.DS_Store
+build/
+*.zip
+*.dmg
+*.pkg
+*.log
+.swiftpm/
+.build/
+*.xcodeproj/xcuserdata/
