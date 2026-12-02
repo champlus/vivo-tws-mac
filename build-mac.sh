@@ -14,7 +14,7 @@ APPEX_BUNDLE="$APP_BUNDLE/Contents/PlugIns/VivoTWSWidget.appex"
 INSTALL_APP="/Applications/VivoTWS.app"
 
 APP_VERSION="${APP_VERSION:-1.0.0}"
-BUILD_NUMBER="${BUILD_NUMBER:-5}"
+BUILD_NUMBER="${BUILD_NUMBER:-6}"
 MIN_MACOS="14.0"
 
 UNIVERSAL=0
@@ -72,7 +72,12 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << EOF
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>zh_CN</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+    </array>
     <key>CFBundleDisplayName</key>
     <string>vivo TWS</string>
     <key>CFBundleExecutable</key>
@@ -106,7 +111,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << EOF
     <key>LSUIElement</key>
     <true/>
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>用于连接 vivo / iQOO TWS 蓝牙耳机并控制降噪、通透与关闭模式。</string>
+    <string>Used to connect to vivo / iQOO TWS earbuds and control Noise Cancellation, Transparency, and Off modes.</string>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
@@ -129,7 +134,12 @@ cat > "$APPEX_BUNDLE/Contents/Info.plist" << EOF
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>zh_CN</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+    </array>
     <key>CFBundleDisplayName</key>
     <string>vivo TWS</string>
     <key>CFBundleExecutable</key>
@@ -200,6 +210,10 @@ EOF
 
 if [ -f "$ROOT_DIR/AppIcon.icns" ]; then
   cp "$ROOT_DIR/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+fi
+if [ -d "$ROOT_DIR/Resources" ]; then
+  cp -R "$ROOT_DIR/Resources/"*.lproj "$APP_BUNDLE/Contents/Resources/"
+  cp -R "$ROOT_DIR/Resources/"*.lproj "$APPEX_BUNDLE/Contents/Resources/"
 fi
 
 compile_host() {

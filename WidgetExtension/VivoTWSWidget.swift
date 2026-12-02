@@ -128,19 +128,20 @@ struct SmallTwsWidgetView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 } else {
-                    Text(snapshot.connected ? "—" : "未连接")
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
+                    Text(snapshot.connected ? "—" : L10n.text("status.disconnected"))
+                        .font(.system(size: 14, weight: .medium, design: .rounded))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
             }
 
             Spacer(minLength: 6)
 
             // Single Clean Title Line (shows brief note only on error like wear-required)
-            Text(snapshot.statusNote.isEmpty ? snapshot.deviceName : snapshot.statusNote)
+            Text(snapshot.localizedStatusNote.isEmpty ? snapshot.deviceName : snapshot.localizedStatusNote)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(snapshot.statusNote.isEmpty ? Color.primary : Color.orange)
+                .foregroundStyle(snapshot.localizedStatusNote.isEmpty ? Color.primary : Color.orange)
                 .lineLimit(1)
 
             Spacer(minLength: 10)
@@ -209,13 +210,13 @@ struct MediumTwsWidgetView: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
 
-                    if !snapshot.statusNote.isEmpty {
-                        Text(snapshot.statusNote)
+                    if !snapshot.localizedStatusNote.isEmpty {
+                        Text(snapshot.localizedStatusNote)
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(.orange)
                             .lineLimit(1)
                     } else if !snapshot.connected {
-                        Text("未连接")
+                        Text(L10n.text("status.disconnected"))
                             .font(.system(size: 12, weight: .regular))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -300,8 +301,8 @@ struct VivoTWSWidget: Widget {
         StaticConfiguration(kind: kind, provider: TwsTimelineProvider()) { entry in
             TwsWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("vivo TWS")
-        .description("实时查看 vivo / iQOO 耳机电量，一键切换降噪、通透与关闭模式。")
+        .configurationDisplayName(LocalizedStringKey("widget.display_name"))
+        .description(LocalizedStringKey("widget.description"))
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

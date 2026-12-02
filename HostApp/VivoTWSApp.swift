@@ -77,20 +77,20 @@ struct MenuBarPanelView: View {
                     MenuBatteryRing(percent: minBattery, connected: s.connected)
                 }
                 .buttonStyle(.plain)
-                .help("点击同步状态")
+                .help(L10n.text("tip.sync"))
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(s.deviceName)
                         .font(.system(size: 13.5, weight: .semibold))
                         .lineLimit(1)
 
-                    if !s.statusNote.isEmpty {
-                        Text(s.statusNote)
+                    if !s.localizedStatusNote.isEmpty {
+                        Text(s.localizedStatusNote)
                             .font(.system(size: 11))
                             .foregroundStyle(.orange)
                             .lineLimit(1)
                     } else if !s.connected {
-                        Text("未连接")
+                        Text(L10n.text("status.disconnected"))
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
@@ -117,15 +117,15 @@ struct MenuBarPanelView: View {
             .padding(.horizontal, 12)
 
             // Contextual Sub-Mode Picker (only shown when connected & in ANC / Transparency)
-            if s.connected && s.noiseMode == .anc {
+            if s.connected && (s.noiseMode == .anc || s.noiseMode == .auto) {
                 Picker("", selection: Binding(
                     get: { s.ancLevel },
                     set: { manager.setNoiseMode(.anc, ancLevel: $0) }
                 )) {
-                    Text("深度").tag(AncLevel.deep)
-                    Text("常规").tag(AncLevel.standard)
-                    Text("轻度").tag(AncLevel.low)
-                    Text("智能").tag(AncLevel.smart)
+                    Text(AncLevel.deep.title).tag(AncLevel.deep)
+                    Text(AncLevel.standard.title).tag(AncLevel.standard)
+                    Text(AncLevel.low.title).tag(AncLevel.low)
+                    Text(AncLevel.smart.title).tag(AncLevel.smart)
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
@@ -135,9 +135,9 @@ struct MenuBarPanelView: View {
                     get: { s.transEffect },
                     set: { manager.setNoiseMode(.transparency, transEffect: $0) }
                 )) {
-                    Text("标准").tag(TransparencyEffect.standard)
-                    Text("清晰").tag(TransparencyEffect.clear)
-                    Text("人声").tag(TransparencyEffect.voice)
+                    Text(TransparencyEffect.standard.title).tag(TransparencyEffect.standard)
+                    Text(TransparencyEffect.clear.title).tag(TransparencyEffect.clear)
+                    Text(TransparencyEffect.voice.title).tag(TransparencyEffect.voice)
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
@@ -149,7 +149,7 @@ struct MenuBarPanelView: View {
             // Quiet Single-Line Footer (Settings tucked in native Menu + Quit)
             HStack {
                 Menu {
-                    Toggle("登录时自动启动", isOn: Binding(
+                    Toggle(L10n.text("pref.launch_at_login"), isOn: Binding(
                         get: { launchAtLogin },
                         set: { newVal in
                             LaunchAgentHelper.setEnabled(newVal)
@@ -157,7 +157,7 @@ struct MenuBarPanelView: View {
                         }
                     ))
 
-                    Toggle("常驻实时同步", isOn: $manager.persistentSync)
+                    Toggle(L10n.text("pref.persistent_sync"), isOn: $manager.persistentSync)
 
                     if manager.pairedTwsDevices.count > 1 {
                         Divider()
@@ -175,14 +175,14 @@ struct MenuBarPanelView: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .help("偏好设置")
+                .help(L10n.text("tip.preferences"))
 
                 Spacer()
 
                 Button {
                     NSApp.terminate(nil)
                 } label: {
-                    Text("退出")
+                    Text(L10n.text("action.quit"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(hoverQuit ? Color.primary : Color.secondary)
                         .padding(.horizontal, 6)

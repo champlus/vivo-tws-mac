@@ -340,7 +340,7 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
             pendingModeAfterConnect = nil
             isUserInitiatedOpen = false
             if wasUser {
-                showTransientStatusNote("通道忙，请稍后重试")
+                showTransientStatusNote("status.channel_busy")
             }
         }
     }
@@ -475,7 +475,7 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
             let rawTrans = frame.payload.count >= 4 ? Int(frame.payload[3]) : snapshot.transEffect.rawValue
             if rawMode == 3 && rawLevel == 0 {
                 pendingModeAfterConnect = nil
-                showTransientStatusNote("请先佩戴耳机")
+                showTransientStatusNote("status.wear_required")
                 return
             }
             // Cache exact raw data bytes (excluding status byte) for adaptive 2/3/7-byte 0x0130 writes
