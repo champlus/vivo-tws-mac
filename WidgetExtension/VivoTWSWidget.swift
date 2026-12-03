@@ -163,23 +163,36 @@ struct SmallTwsWidgetView: View {
         let fullColor = renderingMode == .fullColor
         return Link(destination: URL(string: url)!) {
             ZStack {
-                Circle()
-                    .fill(
-                        active
-                            ? (fullColor ? Color(nsColor: .systemBlue) : Color.primary.opacity(0.24))
-                            : Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.075)
-                    )
-                    .frame(width: 38, height: 38)
-                    .widgetAccentable(active)
+                if active && !fullColor {
+                    // High-contrast solid inverted circle in macOS desktop monochrome/vibrant mode
+                    Circle()
+                        .fill(Color.primary)
+                        .frame(width: 38, height: 38)
+                        .widgetAccentable()
 
-                Image(systemName: mode.sfSymbol)
-                    .font(.system(size: 15.5, weight: .medium))
-                    .foregroundStyle(
-                        active
-                            ? (fullColor ? Color.white : Color.primary)
-                            : (snapshot.connected ? Color.primary.opacity(0.78) : Color.secondary.opacity(0.6))
-                    )
+                    Image(systemName: mode.sfSymbol)
+                        .font(.system(size: 15.5, weight: .semibold))
+                        .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
+                } else {
+                    Circle()
+                        .fill(
+                            active
+                                ? Color(nsColor: .systemBlue)
+                                : Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.075)
+                        )
+                        .frame(width: 38, height: 38)
+                        .widgetAccentable(active)
+
+                    Image(systemName: mode.sfSymbol)
+                        .font(.system(size: 15.5, weight: .medium))
+                        .foregroundStyle(
+                            active
+                                ? Color.white
+                                : (snapshot.connected ? Color.primary.opacity(0.78) : Color.secondary.opacity(0.6))
+                        )
+                }
             }
+            .compositingGroup()
         }
     }
 }
@@ -260,29 +273,37 @@ struct MediumTwsWidgetView: View {
         let active = snapshot.connected && (snapshot.noiseMode == mode || (mode == .anc && snapshot.noiseMode == .auto))
         let fullColor = renderingMode == .fullColor
         return Link(destination: URL(string: url)!) {
-            Image(systemName: mode.sfSymbol)
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(
-                    active
-                        ? (fullColor ? (colorScheme == .dark ? Color.white : Color(nsColor: .systemBlue)) : Color.primary)
-                        : (snapshot.connected ? Color.primary.opacity(0.68) : Color.secondary.opacity(0.55))
-                )
-                .widgetAccentable(active)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background {
+            ZStack {
+                if active && !fullColor {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.primary)
+                        .widgetAccentable()
+
+                    Image(systemName: mode.sfSymbol)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
+                } else {
                     if active {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(
-                                fullColor
-                                    ? (colorScheme == .dark ? Color.white.opacity(0.16) : Color.white)
-                                    : Color.primary.opacity(0.14)
-                            )
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.16) : Color.white)
                             .shadow(
-                                color: fullColor ? Color.black.opacity(colorScheme == .dark ? 0.22 : 0.08) : .clear,
+                                color: Color.black.opacity(colorScheme == .dark ? 0.22 : 0.08),
                                 radius: 3, x: 0, y: 1
                             )
                     }
+
+                    Image(systemName: mode.sfSymbol)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(
+                            active
+                                ? (colorScheme == .dark ? Color.white : Color(nsColor: .systemBlue))
+                                : (snapshot.connected ? Color.primary.opacity(fullColor ? 0.68 : 0.45) : Color.secondary.opacity(0.55))
+                        )
+                        .widgetAccentable(active)
                 }
+            }
+            .compositingGroup()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

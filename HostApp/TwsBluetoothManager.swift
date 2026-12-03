@@ -42,6 +42,7 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
     private let decoder = GaiaFrame.StreamDecoder()
     private var pendingModeAfterConnect: (mode: NoiseMode, ancLevel: AncLevel?, transEffect: TransparencyEffect?)?
     private var previousModeBeforeOptimistic: NoiseMode?
+    private var lastUserModeSetAt: Date?
     private var idleCloseWorkItem: DispatchWorkItem?
     private var openWatchdogWorkItem: DispatchWorkItem?
     private var retryWorkItem: DispatchWorkItem?
@@ -186,14 +187,15 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
         clearStatusNote(persist: false)
         applyInstantHfpBatteryIfNeeded(from: dev)
 
-        // Optimistic UI update: immediately reflect the user's chosen mode on desktop widget & menu bar (~100ms!)
-        // If earbuds reject (e.g. not worn), handleFrame reverts to the actual mode cleanly.
+        // Optimistic UI update: immediately reflect the user's chosen mode on desktop widget & menu bar (~90ms).
+        // Always force a widget reload on explicit user clicks so a stale cached noiseMode can never skip UI refresh.
         if snapshot.noiseMode != mode {
             previousModeBeforeOptimistic = snapshot.noiseMode
-            snapshot.noiseMode = mode
-            snapshot.updatedAt = Date()
-            persistAndReloadWidget(immediate: true)
         }
+        lastUserModeSetAt = Date()
+        snapshot.noiseMode = mode
+        snapshot.updatedAt = Date()
+        persistAndReloadWidget(immediate: true, force: true)
 
         if let ch = rfcommChannel, ch.isOpen(), handshakeDone {
             cancelIdleTimer()
@@ -576,6 +578,7 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
             let rawTrans = frame.payload.count >= 4 ? Int(frame.payload[3]) : snapshot.transEffect.rawValue
             if rawMode == 3 && rawLevel == 0 {
                 pendingModeAfterConnect = nil
+                lastUserModeSetAt = nil
                 if let prev = previousModeBeforeOptimistic {
                     snapshot.noiseMode = prev
                     previousModeBeforeOptimistic = nil
@@ -587,14 +590,25 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
             lastRawNoisePayload = rawData
             saveCachedNoisePayload(rawData, for: snapshot.deviceAddress)
 
-            previousModeBeforeOptimistic = nil
+            // Ignore stale GetNoiseMode (0x8230) replies that raced right after an explicit user click
+            if frame.commandId == TwsProtocol.cmdGetNoiseMode,
+               let clickedAt = lastUserModeSetAt,
+               Date().timeIntervalSince(clickedAt) < 1.5,
+               pendingModeAfterConnect == nil {
+                return
+            }
+
+            let isSetAck = frame.commandId == TwsProtocol.cmdSetNoiseMode
+            if isSetAck {
+                previousModeBeforeOptimistic = nil
+            }
             snapshot.connected = true
             clearStatusNote(persist: false)
             if let m = NoiseMode(rawValue: rawMode) { snapshot.noiseMode = m }
             if let l = AncLevel(rawValue: rawLevel) { snapshot.ancLevel = l }
             if let t = TransparencyEffect(rawValue: rawTrans) { snapshot.transEffect = t }
             snapshot.updatedAt = Date()
-            persistAndReloadWidget(immediate: false)
+            persistAndReloadWidget(immediate: isSetAck, force: false)
 
             if frame.commandId == TwsProtocol.cmdGetNoiseMode, let pending = pendingModeAfterConnect {
                 pendingModeAfterConnect = nil
@@ -631,11 +645,11 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
 
     // MARK: - Coalesced Widget Reloading (Avoids chronod 5s Throttle)
 
-    private func persistAndReloadWidget(immediate: Bool) {
+    private func persistAndReloadWidget(immediate: Bool, force: Bool = false) {
         TwsSharedStore.save(snapshot)
 
         let newKey = WidgetRenderKey(from: snapshot)
-        guard newKey != lastWidgetRenderKey else {
+        guard force || newKey != lastWidgetRenderKey else {
             return
         }
 
