@@ -54,11 +54,12 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
     private var openingChannel = false
     private var openStartedAt: Date?
 
-    private let idleTimeoutSeconds: TimeInterval = 20.0
-    private let openWatchdogSeconds: TimeInterval = 1.25
-    // Fast initial probes (catches channel release within ~1.5-2s), tapering cleanly to ~55s total.
-    private let passiveRetryDelays: [TimeInterval] = [1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 7.0, 10.0, 14.0]
-    private let activeRetryDelays: [TimeInterval] = [0.35, 0.8, 1.4]
+    private let passiveIdleTimeoutSeconds: TimeInterval = 1.5
+    private let activeIdleTimeoutSeconds: TimeInterval = 8.0
+    private let openWatchdogSeconds: TimeInterval = 1.15
+    // Fast initial probes (catches channel release within ~1-2s), tapering cleanly to ~40s total.
+    private let passiveRetryDelays: [TimeInterval] = [0.9, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 7.0, 10.0]
+    private let activeRetryDelays: [TimeInterval] = [0.3, 0.7, 1.2, 1.8]
 
     private struct WidgetRenderKey: Equatable {
         let deviceName: String
@@ -153,7 +154,7 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
         if let ch = rfcommChannel, ch.isOpen(), handshakeDone {
             cancelIdleTimer()
             queryAllStatus()
-            scheduleIdleCloseIfNeeded()
+            scheduleIdleCloseIfNeeded(after: passiveIdleTimeoutSeconds)
         } else if forceConnect || rfcommChannel == nil {
             cancelPendingRetry()
             connectRetryCount = 0
@@ -200,7 +201,7 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
         if let ch = rfcommChannel, ch.isOpen(), handshakeDone {
             cancelIdleTimer()
             sendSetNoiseMode(mode: mode, ancLevel: snapshot.ancLevel, transEffect: snapshot.transEffect)
-            scheduleIdleCloseIfNeeded()
+            scheduleIdleCloseIfNeeded(after: activeIdleTimeoutSeconds)
         } else {
             cancelPendingRetry()
             pendingModeAfterConnect = (mode, ancLevel, transEffect)
@@ -422,6 +423,13 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
             updateDisconnectedState()
             return
         }
+        // Re-check macOS native HFP battery on every retry tick (HFP AT report often arrives 1-2s after ACL connect)
+        let prevBat = snapshot.leftBattery
+        applyInstantHfpBatteryIfNeeded(from: device)
+        if snapshot.leftBattery != prevBat {
+            persistAndReloadWidget(immediate: false)
+        }
+
         let delays = isUserInitiatedOpen ? activeRetryDelays : passiveRetryDelays
         if connectRetryCount < delays.count {
             let delay = delays[connectRetryCount]
@@ -490,15 +498,16 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
         rfcommChannel = nil
     }
 
-    private func scheduleIdleCloseIfNeeded() {
+    private func scheduleIdleCloseIfNeeded(after delay: TimeInterval? = nil) {
         cancelIdleTimer()
         guard !persistentSync else { return }
+        let timeout = delay ?? passiveIdleTimeoutSeconds
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.persistentSync else { return }
             self.closeChannel()
         }
         idleCloseWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + idleTimeoutSeconds, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: work)
     }
 
     private func cancelIdleTimer() {
@@ -543,7 +552,6 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
 
             if let pending = pendingModeAfterConnect {
                 if lastRawNoisePayload == nil {
-                    // First time ever seeing this earbud model: learn 2/3/7-byte layout once, then apply mode
                     sendRaw(TwsProtocol.buildGetNoiseMode(version: gaiaVersion))
                     sendRaw(TwsProtocol.buildGetBattery(version: gaiaVersion))
                 } else {
@@ -553,10 +561,11 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
                     sendSetNoiseMode(mode: pending.mode, ancLevel: lvl, transEffect: eff)
                     sendRaw(TwsProtocol.buildGetBattery(version: gaiaVersion))
                 }
+                scheduleIdleCloseIfNeeded(after: activeIdleTimeoutSeconds)
             } else {
                 queryAllStatus()
+                scheduleIdleCloseIfNeeded(after: passiveIdleTimeoutSeconds)
             }
-            scheduleIdleCloseIfNeeded()
             return
         }
 
@@ -615,7 +624,7 @@ public final class TwsBluetoothManager: NSObject, ObservableObject {
                 let lvl = pending.ancLevel ?? snapshot.ancLevel
                 let eff = pending.transEffect ?? snapshot.transEffect
                 sendSetNoiseMode(mode: pending.mode, ancLevel: lvl, transEffect: eff)
-                scheduleIdleCloseIfNeeded()
+                scheduleIdleCloseIfNeeded(after: activeIdleTimeoutSeconds)
             }
 
         case TwsProtocol.cmdGetBattery:
